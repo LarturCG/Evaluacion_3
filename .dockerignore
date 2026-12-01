@@ -9,3 +9,6 @@ secrets
 scripts_utiles
 README.md
 SECURITY-REVIEW.md
+.env
+.env.*
+!.env.example

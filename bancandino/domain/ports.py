@@ -1,0 +1,33 @@
+from decimal import Decimal
+from typing import Protocol, Sequence
+
+from bancandino.domain.entities import Account, Client, Transaction
+
+
+class UserRepository(Protocol):
+    def get_client_by_username(self, username: str) -> Client | None: ...
+    def get_client(self, client_id: int) -> Client | None: ...
+
+    def ensure_operator(self, username: str, password_hash: str) -> None: ...
+
+
+class AccountRepository(Protocol):
+    def list_accounts(self, client_id: int) -> Sequence[Account]: ...
+    def get_account(self, account_number: str) -> Account | None: ...
+    def update_account_status(self, account_number: str, client_id: int, status: str) -> None: ...
+    def get_history(
+        self,
+        account_number: str,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> Sequence[Transaction]: ...
+    def transfer(self, client_id: int, from_account: str, to_account: str, amount: Decimal) -> None: ...
+    def deposit(self, account_number: str, amount: Decimal) -> None: ...
+
+
+class RegistrationRepository(Protocol):
+    def create_client(self, username: str, password_hash: str, email: str) -> str: ...
+
+
+class BankRepository(UserRepository, AccountRepository, RegistrationRepository, Protocol):
+    """Composite port used by the application composition root."""

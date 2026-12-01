@@ -42,7 +42,7 @@
 
 - **Severidad:** Alta
 - **Hallazgo:** Compose publicaba el puerto de PostgreSQL y usaba una contraseña fija con `postgres`.
-- **Resolución:** Se quitó la publicación del puerto; PostgreSQL solo es accesible en una red Docker interna. El secreto de inicialización se genera localmente y el init crea `bancandino_app` con permisos limitados al esquema; la API no utiliza el superusuario.
+- **Resolución:** Se quitó la publicación del puerto; PostgreSQL solo es accesible en una red Docker interna. El `.env` local genera credenciales independientes para el administrador y la aplicación; el init crea `bancandino_app` con permisos limitados al esquema y el script de inicio sincroniza los cambios de contraseña del volumen local. La API no utiliza el superusuario.
 
 ## BAN-SEC-08 — Socket Docker montado y ejecución de contenedores con privilegios innecesarios
 
@@ -56,10 +56,21 @@
 - **Hallazgo:** El respaldo `main.py.bak` exponía rutas sin autenticación, incluida una ruta de reinicio destructivo; el generador de tokens y los scripts de saldo/monitorización eran incompatibles con el despliegue seguro nuevo.
 - **Resolución:** Se retiraron esos archivos de la aplicación distribuida. Se conserva el exportador de rutas, que no accede a datos ni credenciales.
 
+## BAN-SEC-10 — Rol privilegiado anterior retenido al renombrar el operador
+
+- **Severidad:** Media
+- **Hallazgo:** Cambiar `BANK_OPERATOR_USERNAME` creaba o actualizaba el operador configurado, pero podía dejar operadores anteriores habilitados; sus JWT emitidos previamente seguían incluyendo el rol privilegiado.
+- **Resolución:** Al provisionar el operador actual, los roles de otros operadores se degradan a cliente. Cada caso de uso valida que el rol firmado en el JWT todavía coincida con el rol actual en la base de datos, por lo que un token privilegiado anterior deja de autorizar operaciones inmediatamente.
+- **Validación:** Prueba de integración SQLite que cambia el operador y confirma que su token anterior recibe 401.
+
 ## Decisiones y límites conocidos
 
 - Se seleccionó PostgreSQL 16 para producción, con persistencia en volumen y nueva instalación limpia; no se migra la base SQLite.
 - La capa de aplicación depende de un puerto `BankRepository`; los tests inyectan implementaciones falsas para que la lógica se pueda aislar.
 - Los logs de acceso omiten el query string y Uvicorn no registra solicitudes para no almacenar tokens enviados por clientes antiguos.
+- `.env` es texto plano y se admite como preferencia de desarrollo local; no debe usarse como almacén de secretos de producción.
 - Nginx escucha HTTP solo en loopback para el despliegue local. En producción es obligatorio terminar TLS en un balanceador/reverse proxy de confianza antes de exponer la API a redes no confiables.
 - El script de inicialización PostgreSQL solo se ejecuta con un volumen nuevo. La rotación de contraseñas de roles y la modificación del esquema requieren un procedimiento de migración controlado.
+- Los antiguos archivos `secrets/*.txt` versionados se retiraron del árbol de trabajo; el inicializador crea secretos nuevos en `.env` y sincroniza las contraseñas de PostgreSQL al arrancar.
+- Git puede conservar credenciales eliminadas en commits anteriores. Si el repositorio se compartió, rota todo secreto histórico y trata el historial como expuesto.
+- No se reescribió el historial Git: hacerlo puede invalidar clones y ramas compartidas. La rotación e invalidación de los secretos históricos sigue siendo una acción operativa obligatoria; cambiar `JWT_SECRET` invalida los JWT emitidos previamente.

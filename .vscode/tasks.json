@@ -1,0 +1,14 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Rotate .env secrets and sync PostgreSQL",
+			"type": "shell",
+			"command": "python",
+			"args": [
+				"scripts_utiles\\rotate_env_secrets.py"
+			],
+			"isBackground": false
+		}
+	]
+}

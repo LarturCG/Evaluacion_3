@@ -1,0 +1,13 @@
+from typing import Protocol
+
+from bancandino.domain.entities import Client
+
+
+class PasswordHasher(Protocol):
+    def hash(self, password: str) -> str: ...
+    def verify(self, password_hash: str, password: str) -> bool: ...
+
+
+class TokenService(Protocol):
+    def issue(self, client: Client) -> str: ...
+    def decode(self, token: str) -> dict: ...

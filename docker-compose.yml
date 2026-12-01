@@ -15,30 +15,29 @@ services:
     user: "101:101"
     read_only: true
     tmpfs:
-      - /var/cache/nginx:uid=101,gid=101,mode=0755
-      - /var/run:uid=101,gid=101,mode=0755
-      - /tmp:mode=1777
+      - /var/cache/nginx:uid=101,gid=101,mode=0755,size=16m
+      - /var/run:uid=101,gid=101,mode=0755,size=8m
+      - /tmp:mode=1777,size=16m
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
     pids_limit: 100
+    cpus: 0.25
+    mem_limit: 128m
 
   api:
     build: .
     restart: unless-stopped
     environment:
-      POSTGRES_USER: bancandino_app
-      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
-      POSTGRES_HOST: db
-      POSTGRES_DB: bancandino_prod
-      JWT_SECRET_FILE: /run/secrets/jwt_secret
-      BANK_OPERATOR_USERNAME: ${BANK_OPERATOR_USERNAME:-cashier}
-      BANK_OPERATOR_PASSWORD_FILE: /run/secrets/bank_operator_password
-    secrets:
-      - db_password
-      - jwt_secret
-      - bank_operator_password
+      POSTGRES_USER: ${POSTGRES_APP_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_APP_PASSWORD}
+      POSTGRES_HOST: ${POSTGRES_HOST:-db}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      JWT_SECRET: ${JWT_SECRET}
+      BANK_OPERATOR_USERNAME: ${BANK_OPERATOR_USERNAME}
+      BANK_OPERATOR_PASSWORD: ${BANK_OPERATOR_PASSWORD}
     depends_on:
       db:
         condition: service_healthy
@@ -46,23 +45,24 @@ services:
       - backend
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:size=64m
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
     pids_limit: 100
+    cpus: 1.0
+    mem_limit: 512m
 
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin_password
-      POSTGRES_DB: bancandino_prod
-    secrets:
-      - postgres_admin_password
-      - db_password
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./scripts_utiles/create_app_role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
@@ -74,6 +74,8 @@ services:
       timeout: 3s
       retries: 12
     pids_limit: 200
+    cpus: 1.0
+    mem_limit: 1g
 
 volumes:
   pgdata:
@@ -82,13 +84,3 @@ networks:
   frontend:
   backend:
     internal: true
-
-secrets:
-  postgres_admin_password:
-    file: ./secrets/postgres_admin_password.txt
-  db_password:
-    file: ./secrets/db_password.txt
-  jwt_secret:
-    file: ./secrets/jwt_secret.txt
-  bank_operator_password:
-    file: ./secrets/bank_operator_password.txt
